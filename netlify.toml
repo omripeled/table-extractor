@@ -1,0 +1,7 @@
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/extract"
+  to = "/.netlify/functions/extract"
+  status = 200

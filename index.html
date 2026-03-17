@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>חילוץ טבלאות לאקסל</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Heebo',sans-serif;background:#F5F4F0;color:#1a1a1a;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:3rem 1rem}
+.container{width:100%;max-width:800px}
+.header{margin-bottom:2.5rem}
+.header h1{font-size:28px;font-weight:600;color:#111;margin-bottom:6px}
+.header p{font-size:15px;color:#666}
+#drop-zone{background:#fff;border:2px dashed #ccc;border-radius:16px;padding:3.5rem 2rem;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;position:relative}
+#drop-zone:hover,#drop-zone.drag{border-color:#185FA5;background:#f0f6ff}
+#drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dz-icon{font-size:52px;display:block;margin-bottom:14px}
+.dz-title{font-size:17px;font-weight:500;margin-bottom:6px}
+.dz-hint{font-size:14px;color:#888;margin-bottom:14px}
+.dz-badges{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.badge{background:#f0f0f0;border:1px solid #e0e0e0;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:500;color:#555}
+#file-chip{display:none;background:#fff;border:1px solid #e8e8e8;border-radius:14px;padding:16px 18px;align-items:center;gap:14px;margin-bottom:1rem}
+.chip-ico{font-size:32px;flex-shrink:0}
+.chip-info{flex:1;min-width:0}
+.chip-name{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip-meta{font-size:12px;color:#888;margin-top:3px}
+#change-btn{background:none;border:1px solid #ddd;border-radius:8px;padding:7px 14px;font-size:13px;font-family:'Heebo',sans-serif;cursor:pointer;color:#555;flex-shrink:0}
+#extract-btn{display:none;width:100%;padding:15px;font-size:16px;font-weight:500;font-family:'Heebo',sans-serif;background:#185FA5;color:#fff;border:none;border-radius:12px;cursor:pointer;transition:background .2s;margin-top:1rem}
+#extract-btn:hover{background:#0C447C}
+#extract-btn:disabled{background:#a0b4c8;cursor:not-allowed}
+#status{display:none;margin-top:1.25rem;padding:14px 18px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;font-size:14px;color:#1d4ed8;align-items:center;gap:10px}
+.spinner{width:18px;height:18px;border:2px solid #93c5fd;border-top-color:#185FA5;border-radius:50%;animation:spin .75s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+#error-box{display:none;margin-top:1.25rem;padding:14px 18px;background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;font-size:14px;color:#dc2626;line-height:1.7}
+#result-section{display:none;margin-top:2rem}
+.res-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.res-label{font-size:14px;font-weight:500;color:#444}
+.res-count{font-size:12px;color:#666;background:#f0f0f0;border-radius:20px;padding:3px 12px;border:1px solid #e4e4e4}
+.table-scroll{overflow-x:auto;overflow-y:auto;max-height:420px;border:1px solid #e8e8e8;border-radius:12px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px;direction:rtl;white-space:nowrap}
+thead th{background:#f7f7f7;padding:11px 16px;font-weight:500;text-align:right;border-bottom:1px solid #eee;position:sticky;top:0;z-index:1}
+tbody td{padding:10px 16px;border-bottom:1px solid #f2f2f2;text-align:right;color:#222}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:#fafafa}
+#download-btn{display:none;margin-top:1rem;width:100%;padding:14px;font-size:15px;font-weight:500;font-family:'Heebo',sans-serif;background:#fff;color:#15803d;border:2px solid #16a34a;border-radius:12px;cursor:pointer}
+#download-btn:hover{background:#f0fdf4}
+#another-btn{display:none;margin-top:.75rem;width:100%;padding:11px;font-size:14px;font-family:'Heebo',sans-serif;background:none;color:#666;border:1px solid #ddd;border-radius:12px;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>📊 חילוץ טבלאות לאקסל</h1>
+    <p>העלה תמונה או PDF של תכנית מכר — הנתונים יחולצו אוטומטית</p>
+  </div>
+  <div id="drop-zone">
+    <input type="file" id="file-input" accept="image/*,application/pdf,.pdf">
+    <span class="dz-icon">📂</span>
+    <div class="dz-title">גרור קובץ לכאן, או לחץ לבחירה</div>
+    <div class="dz-hint">תמיכה בכל הפורמטים הבאים:</div>
+    <div class="dz-badges">
+      <span class="badge">PDF</span><span class="badge">JPG</span>
+      <span class="badge">PNG</span><span class="badge">WEBP</span>
+    </div>
+  </div>
+  <div id="file-chip">
+    <span class="chip-ico" id="chip-ico">📄</span>
+    <div class="chip-info">
+      <div class="chip-name" id="chip-name"></div>
+      <div class="chip-meta" id="chip-meta"></div>
+    </div>
+    <button id="change-btn">החלף קובץ</button>
+  </div>
+  <button id="extract-btn">חלץ נתונים לאקסל ✨</button>
+  <div id="status"><div class="spinner"></div><span id="status-text">מעבד...</span></div>
+  <div id="error-box"></div>
+  <div id="result-section">
+    <div class="res-header">
+      <span class="res-label">תוצאות חילוץ</span>
+      <span class="res-count" id="row-count"></span>
+    </div>
+    <div class="table-scroll">
+      <table><thead id="table-head"></thead><tbody id="table-body"></tbody></table>
+    </div>
+    <button id="download-btn">הורד קובץ אקסל ⬇</button>
+    <button id="another-btn">העלה קובץ נוסף</button>
+  </div>
+</div>
+<script>
+let selectedFile=null,extractedData=null;
+const dz=document.getElementById("drop-zone"),fi=document.getElementById("file-input"),
+chip=document.getElementById("file-chip"),chipIco=document.getElementById("chip-ico"),
+chipName=document.getElementById("chip-name"),chipMeta=document.getElementById("chip-meta"),
+changeBtn=document.getElementById("change-btn"),extractBtn=document.getElementById("extract-btn"),
+statusEl=document.getElementById("status"),statusText=document.getElementById("status-text"),
+errorBox=document.getElementById("error-box"),resultSection=document.getElementById("result-section"),
+rowCount=document.getElementById("row-count"),tableHead=document.getElementById("table-head"),
+tableBody=document.getElementById("table-body"),downloadBtn=document.getElementById("download-btn"),
+anotherBtn=document.getElementById("another-btn");
+dz.addEventListener("dragover",e=>{e.preventDefault();dz.classList.add("drag")});
+dz.addEventListener("dragleave",()=>dz.classList.remove("drag"));
+dz.addEventListener("drop",e=>{e.preventDefault();dz.classList.remove("drag");handleFile(e.dataTransfer.files[0])});
+fi.addEventListener("change",e=>handleFile(e.target.files[0]));
+function fmtSize(b){return b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFixed(2)+" MB"}
+function handleFile(file){
+  if(!file)return;hideError();
+  const isPdf=file.name.toLowerCase().endsWith(".pdf")||file.type==="application/pdf";
+  const isImage=file.type.startsWith("image/");
+  if(!isPdf&&!isImage){showError("סוג קובץ לא נתמך");return}
+  if(file.size>20*1024*1024){showError("הקובץ גדול מדי (מקסימום 20MB)");return}
+  selectedFile=file;
+  chipIco.textContent=isPdf?"📄":"🖼️";
+  chipName.textContent=file.name;chipMeta.textContent=fmtSize(file.size)+(isPdf?" · PDF":" · תמונה");
+  dz.style.display="none";chip.style.display="flex";extractBtn.style.display="block";
+  resultSection.style.display="none";downloadBtn.style.display="none";anotherBtn.style.display="none";fi.value="";
+}
+changeBtn.addEventListener("click",reset);anotherBtn.addEventListener("click",reset);
+function reset(){selectedFile=null;extractedData=null;dz.style.display="block";chip.style.display="none";extractBtn.style.display="none";resultSection.style.display="none";downloadBtn.style.display="none";anotherBtn.style.display="none";statusEl.style.display="none";hideError()}
+function showStatus(msg){statusEl.style.display="flex";statusText.textContent=msg}
+function hideStatus(){statusEl.style.display="none"}
+function showError(msg){errorBox.style.display="block";errorBox.textContent=msg;hideStatus()}
+function hideError(){errorBox.style.display="none"}
+extractBtn.addEventListener("click",async()=>{
+  if(!selectedFile)return;
+  extractBtn.disabled=true;hideError();resultSection.style.display="none";
+  showStatus("שולח קובץ לניתוח...");
+  try{
+    const fd=new FormData();fd.append("file",selectedFile);
+    showStatus("מנתח נתונים באמצעות AI...");
+    const res=await fetch("/extract",{method:"POST",body:fd});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error||"שגיאת שרת "+res.status);
+    if(!data.headers||!data.rows?.length)throw new Error("לא נמצאה טבלה בקובץ");
+    extractedData=data;renderTable(data);hideStatus();
+    resultSection.style.display="block";downloadBtn.style.display="block";anotherBtn.style.display="block";
+    rowCount.textContent=`${data.rows.length} שורות · ${data.headers.length} עמודות`;
+  }catch(err){showError("שגיאה: "+err.message)}
+  finally{extractBtn.disabled=false}
+});
+function renderTable(data){
+  tableHead.innerHTML="";tableBody.innerHTML="";
+  const hr=document.createElement("tr");
+  data.headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;hr.appendChild(th)});
+  tableHead.appendChild(hr);
+  data.rows.forEach(row=>{
+    const tr=document.createElement("tr");
+    data.headers.forEach((_,i)=>{const td=document.createElement("td");td.textContent=row[i]??"";tr.appendChild(td)});
+    tableBody.appendChild(tr);
+  });
+}
+downloadBtn.addEventListener("click",()=>{
+  if(!extractedData)return;
+  const ws=XLSX.utils.aoa_to_sheet([extractedData.headers,...extractedData.rows]);
+  ws["!cols"]=extractedData.headers.map((h,i)=>({wch:Math.min(Math.max(h.length,...extractedData.rows.map(r=>String(r[i]||"").length),8)+2,40)}));
+  const wb=XLSX.utils.book_new();
+  const name=(selectedFile?.name||"נתונים").replace(/\.[^.]+$/,"").slice(0,30);
+  XLSX.utils.book_append_sheet(wb,ws,name);XLSX.writeFile(wb,name+".xlsx");
+});
+</script>
+</body>
+</html>
